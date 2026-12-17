@@ -17,10 +17,12 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.LongStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -126,6 +128,49 @@ class CoupangProductTitleEmbeddingServiceTest {
         assertThat(product.needsTitleEmbedding()).isTrue();
         verify(productRepository, never()).findById(anyLong());
         verify(productRepository, never()).save(any(CoupangProductJpaEntity.class));
+    }
+
+    @Test
+    @DisplayName("임베딩이 5건 연속 실패하면 남은 상품을 시도하지 않고 이번 회차를 중단한다")
+    void stopsAfterConsecutiveFailures() {
+        List<CoupangProductJpaEntity> products = products(6);
+        when(productRepository.findProductsNeedingTitleEmbedding(anyLong(), any(Pageable.class)))
+                .thenReturn(products);
+        when(embeddingPort.embedText(anyString())).thenThrow(new RuntimeException("Gemini 오류"));
+
+        int embeddedCount = titleEmbeddingService.embedMissingTitles(100);
+
+        assertThat(embeddedCount).isZero();
+        verify(embeddingPort, times(5)).embedText(anyString());
+        verify(productRepository, times(1)).findProductsNeedingTitleEmbedding(anyLong(), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("실패 사이에 성공이 끼면 연속 실패로 세지 않고 끝까지 진행한다")
+    void resetsFailureCountAfterSuccess() {
+        List<CoupangProductJpaEntity> products = products(9);
+        when(productRepository.findProductsNeedingTitleEmbedding(anyLong(), any(Pageable.class)))
+                .thenReturn(products)
+                .thenReturn(List.of());
+        // 1~4번 실패, 5번 성공, 6~9번 실패 → 연속 실패는 최대 4건
+        when(embeddingPort.embedText(anyString())).thenAnswer(invocation -> {
+            if ("소파 5".equals(invocation.getArgument(0))) {
+                return List.of(0.1, 0.2);
+            }
+            throw new RuntimeException("Gemini 오류");
+        });
+        when(productRepository.findById(5L)).thenReturn(Optional.of(products.get(4)));
+
+        int embeddedCount = titleEmbeddingService.embedMissingTitles(100);
+
+        assertThat(embeddedCount).isEqualTo(1);
+        verify(embeddingPort, times(9)).embedText(anyString());
+    }
+
+    private List<CoupangProductJpaEntity> products(int count) {
+        return LongStream.rangeClosed(1, count)
+                .mapToObj(id -> product(id, "소파 " + id))
+                .toList();
     }
 
     private CoupangProductJpaEntity product(Long id, String name) {
