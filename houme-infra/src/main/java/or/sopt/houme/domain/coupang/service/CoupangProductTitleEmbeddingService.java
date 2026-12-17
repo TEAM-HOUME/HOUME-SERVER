@@ -55,6 +55,11 @@ public class CoupangProductTitleEmbeddingService {
     private boolean embedAndSaveTitle(Long productId, String name) {
         try {
             List<Double> embedding = embeddingPort.embedText(name);
+            if (embedding == null || embedding.isEmpty()) {
+                // 빈 벡터를 저장하면 "[]"가 채워진 것으로 취급되어 다시 시도되지 않는다.
+                log.warn("쿠팡 상품명 임베딩 결과가 비어 있어 저장하지 않음: productId={}", productId);
+                return false;
+            }
             return productRepository.findById(productId)
                     .filter(product -> name.equals(product.getName()))
                     .filter(CoupangProductJpaEntity::needsTitleEmbedding)

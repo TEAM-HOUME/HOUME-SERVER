@@ -111,6 +111,23 @@ class CoupangProductTitleEmbeddingServiceTest {
         verify(productRepository, never()).save(any(CoupangProductJpaEntity.class));
     }
 
+    @Test
+    @DisplayName("임베딩 결과가 비어 있으면 저장하지 않아 다음 배치에서 다시 대상이 된다")
+    void doesNotSaveEmptyEmbedding() {
+        CoupangProductJpaEntity product = product(1L, "테스트 소파");
+        when(productRepository.findProductsNeedingTitleEmbedding(anyLong(), any(Pageable.class)))
+                .thenReturn(List.of(product))
+                .thenReturn(List.of());
+        when(embeddingPort.embedText("테스트 소파")).thenReturn(List.of());
+
+        int embeddedCount = titleEmbeddingService.embedMissingTitles(10);
+
+        assertThat(embeddedCount).isZero();
+        assertThat(product.needsTitleEmbedding()).isTrue();
+        verify(productRepository, never()).findById(anyLong());
+        verify(productRepository, never()).save(any(CoupangProductJpaEntity.class));
+    }
+
     private CoupangProductJpaEntity product(Long id, String name) {
         CoupangProductJpaEntity product = CoupangProductJpaEntity.from(new CoupangProductSearchResult(
                 String.valueOf(id), name, new BigDecimal("10000"), BigDecimal.ZERO, "https://image", "https://product"
