@@ -8,6 +8,7 @@ import or.sopt.houme.domain.coupang.client.CoupangPartnersClientException;
 import or.sopt.houme.domain.coupang.service.CoupangBatchProperties;
 import or.sopt.houme.domain.coupang.service.CoupangCollectionJobService;
 import or.sopt.houme.domain.coupang.service.CoupangProductImageEmbeddingService;
+import or.sopt.houme.domain.coupang.service.CoupangProductTitleEmbeddingService;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -25,6 +26,7 @@ public class CoupangCollectionScheduler {
 
     private final CoupangCollectionJobService collectionJobService;
     private final CoupangProductImageEmbeddingService productImageEmbeddingService;
+    private final CoupangProductTitleEmbeddingService productTitleEmbeddingService;
     private final CoupangPartnersClient coupangPartnersClient;
     private final CoupangBatchProperties batchProperties;
 
@@ -52,6 +54,7 @@ public class CoupangCollectionScheduler {
             List<CoupangCollectionJobService.CoupangProductImageEmbeddingTarget> embeddingTargets =
                     collectionJobService.completeJob(job.jobId(), products);
             productImageEmbeddingService.embedAndSaveImages(embeddingTargets);
+            embedMissingTitles();
             log.info("쿠팡 상품 수집 완료: keyword={}, resultCount={}", job.keyword(), products.size());
         } catch (CoupangPartnersClientException e) {
             collectionJobService.failAndReturnToQueueTail(job.jobId(), "COUPANG_API_ERROR", e.getMessage());
@@ -59,6 +62,22 @@ public class CoupangCollectionScheduler {
         } catch (Exception e) {
             collectionJobService.failAndReturnToQueueTail(job.jobId(), "COUPANG_BATCH_ERROR", e.getMessage());
             log.error("쿠팡 배치 처리 중 예기치 못한 오류: keyword={}", job.keyword(), e);
+        }
+    }
+
+    /**
+     * 상품명 임베딩 실패가 이미 끝난 수집 Job을 실패로 되돌리지 않도록 여기서 예외를 끊는다.
+     */
+    private void embedMissingTitles() {
+        try {
+            int embeddedCount = productTitleEmbeddingService.embedMissingTitles(
+                    batchProperties.getTitleEmbeddingBatchSize()
+            );
+            if (embeddedCount > 0) {
+                log.info("쿠팡 상품명 임베딩 완료: embeddedCount={}", embeddedCount);
+            }
+        } catch (Exception e) {
+            log.warn("쿠팡 상품명 임베딩 배치 실패", e);
         }
     }
 }
