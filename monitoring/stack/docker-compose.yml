@@ -26,7 +26,8 @@ services:
     restart: unless-stopped
     command:
       - --config.file=/etc/prometheus/prometheus.yml
-      - --storage.tsdb.retention.time=28d   # p95 등 4주 측정 기록용 (#703). 3일치 약 195MB 기준 28일 약 1.8GB, 디스크 여유 확인 후 조정
+      - --storage.tsdb.retention.time=28d   # p95 등 4주 측정 기록용 (#703). 블록이 최대 약 2.8일이라 실제 보존은 약 31일, 하루 약 23MB → 약 1GB 안팎
+      - --storage.tsdb.retention.size=3GB   # 디스크 상한 — 지표가 늘어도 이 값에서 오래된 블록부터 삭제 (WAL·head 포함, 디스크 포화 방지)
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
