@@ -14,6 +14,7 @@ public class CoupangBatchProperties {
     private boolean enabled = false;
     private int searchLimit = 10;
     private int embeddingBatchSize = 10;
+    private int titleEmbeddingBatchSize = 100;
 
     public boolean isCoupangCollectionBatchEnabled() {
         return enabled;
