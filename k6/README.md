@@ -109,3 +109,16 @@ k6 run k6/scenarios/gemini_canary_real.js
 - 2-2 테스트(가상 스레드 전환 후): `k6/2차테스트/2-2차테스트`
 - 2-3 테스트(가상 스레드 + 30 VU 확장): `k6/2차테스트/2-3차테스트`
 - 2-4 테스트(OSIV 비활성화 + pool 20 + virtual 32): `k6/2차테스트/2-4차테스트`
+
+## p95 기준선 측정 (dev 읽기 API, Issue #706)
+- 시나리오: `k6/scenarios/baseline_read_apis.js` — `GET /api/v2/curations/products`, `GET /api/v2/house-templates`를 VU 1 → 3 → 5 단계(단계당 2분, 호출 간격 1초)로 호출합니다. 인증과 비용이 필요 없는 읽기 전용입니다.
+- 안전장치: 에러율 5% 초과 또는 p95 5초 초과 시 자동 중단, 로컬이 아닌 서버는 `CONFIRM_DEV_BASELINE=true`가 있어야 실행됩니다.
+- 실행(dev는 1 vCPU, 가용 메모리 약 200MB이므로 dev를 함께 쓰는 팀원에게 사전 공지 후 실행):
+
+```bash
+CONFIRM_DEV_BASELINE=true k6/scripts/run_baseline_dev.sh
+```
+
+- 실행기는 dev 호스트의 가용 메모리를 10초마다 확인해 100MB 미만이면 k6를 중단합니다(`ssh houme-dev` 필요). 결과 JSON은 기본으로 `$TMPDIR`(또는 `/tmp`)에 저장되며 `OUT`으로 바꿀 수 있습니다.
+- 값은 제 Mac에서 측정한 클라이언트 값(네트워크 포함)이라 서버 한계 용량이 아니라 현재 상태의 기준선입니다.
+- 로컬 확인: 임의의 로컬 서버를 띄우고 `BASE_URL=http://127.0.0.1:PORT STEP_DURATION=6s k6 run k6/scenarios/baseline_read_apis.js`로 동작을 볼 수 있습니다.
