@@ -16,7 +16,9 @@ export CONFIRM_DEV_BASELINE=true
 # 결과 JSON은 레포에 섞이지 않도록 기본 위치를 임시 디렉터리로 둔다 (OUT 환경변수로 변경 가능)
 export OUT="${OUT:-${TMPDIR:-/tmp}/baseline_result_$(date +%Y%m%d_%H%M).json}"
 
-avail_mb() { ssh -o ConnectTimeout=5 -o BatchMode=yes houme-dev "free -m | awk 'NR==2{print \$7}'" 2>/dev/null; }
+# 연결뿐 아니라 원격 명령이 멈춰도 SSH_TIMEOUT_SEC 안에 실패로 처리한다 (macOS 에는 timeout 이 없어 perl alarm 사용)
+SSH_TIMEOUT_SEC=${SSH_TIMEOUT_SEC:-8}
+avail_mb() { perl -e 'alarm shift; exec @ARGV' "$SSH_TIMEOUT_SEC" ssh -o ConnectTimeout=5 -o BatchMode=yes -o ServerAliveInterval=2 -o ServerAliveCountMax=2 houme-dev "free -m | awk 'NR==2{print \$7}'" 2>/dev/null; }
 is_num() { [[ "${1:-}" =~ ^[0-9]+$ ]]; }
 
 # 시작 전에 감시가 실제로 동작하는지 확인한다. 값을 못 읽으면 감시 없이 부하를 보내지 않는다.
@@ -28,6 +30,10 @@ if [ "$FIRST" -lt "$START_MIN_MB" ]; then
   echo "[guard] dev 가용 메모리 ${FIRST}MB < 시작 기준 ${START_MIN_MB}MB. 실행하지 않습니다."; exit 1
 fi
 echo "[guard] 시작 전 dev 가용 메모리: ${FIRST}MB"
+
+K6_PID=""; GUARD_PID=""
+cleanup() { [ -n "$GUARD_PID" ] && kill "$GUARD_PID" 2>/dev/null; [ -n "$K6_PID" ] && kill -INT "$K6_PID" 2>/dev/null; }
+trap 'cleanup; wait 2>/dev/null; exit 130' INT TERM
 
 k6 run "$SCENARIO" &
 K6_PID=$!
@@ -54,5 +60,6 @@ GUARD_PID=$!
 
 wait $K6_PID; RC=$?
 kill $GUARD_PID 2>/dev/null
+trap - INT TERM
 echo "k6 종료 코드: $RC / 결과 파일: $OUT"
 exit $RC

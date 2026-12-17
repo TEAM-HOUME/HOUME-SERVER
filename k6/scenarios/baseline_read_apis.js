@@ -26,23 +26,27 @@ const STEPS = [
   { name: 'vu5', vus: 5 },
 ];
 
+// 지원 형식은 '30s', '2m' 뿐이다. 그 외 값은 시작 시간 계산이 틀어지므로 실행 전에 거부한다.
 function seconds(d) {
   const m = /^(\d+)(s|m)$/.exec(d);
-  return m ? Number(m[1]) * (m[2] === 'm' ? 60 : 1) : 120;
+  if (!m) fail(`지원하지 않는 duration 입니다: ${d} (예: 30s, 2m)`);
+  return Number(m[1]) * (m[2] === 'm' ? 60 : 1);
 }
 const stepSec = seconds(STEP_DURATION);
 const warmupSec = seconds(WARMUP_DURATION);
+const GRACE_SEC = 30; // gracefulStop 과 동일. 진행 중 요청이 끝날 때까지 기다린 뒤 다음 단계를 시작해 VU 가 겹치지 않게 한다.
+const GAP_SEC = 5;
 
 const scenarios = {
-  warmup: { executor: 'constant-vus', vus: 1, duration: WARMUP_DURATION, gracefulStop: '30s' },
+  warmup: { executor: 'constant-vus', vus: 1, duration: WARMUP_DURATION, gracefulStop: `${GRACE_SEC}s` },
 };
 STEPS.forEach((s, i) => {
   scenarios[s.name] = {
     executor: 'constant-vus',
     vus: s.vus,
     duration: STEP_DURATION,
-    startTime: `${warmupSec + 5 + i * (stepSec + 10)}s`, // 워밍업 뒤 5초, 단계 사이 10초 간격
-    gracefulStop: '30s',
+    startTime: `${warmupSec + GRACE_SEC + GAP_SEC + i * (stepSec + GRACE_SEC + GAP_SEC)}s`, // 앞 구간의 유예 종료 후 시작
+    gracefulStop: `${GRACE_SEC}s`,
   };
 });
 
@@ -58,6 +62,7 @@ STEPS.forEach((s) => {
   Object.keys(APIS).forEach((api) => {
     thresholds[`http_req_duration{api:${api},step:${s.name}}`] = ['max>=0'];
     thresholds[`http_reqs{api:${api},step:${s.name}}`] = ['count>=0'];
+    thresholds[`http_req_failed{api:${api},step:${s.name}}`] = ['rate>=0'];
   });
 });
 
@@ -83,10 +88,11 @@ export function handleSummary(data) {
     Object.keys(APIS).forEach((api) => {
       const m = data.metrics[`http_req_duration{api:${api},step:${s.name}}`];
       const c = data.metrics[`http_reqs{api:${api},step:${s.name}}`];
+      const e = data.metrics[`http_req_failed{api:${api},step:${s.name}}`];
       if (!m) return;
       const v = m.values;
       rows.push({
-        api, step: s.name, vus: s.vus, count: c ? c.values.count : null,
+        api, step: s.name, vus: s.vus, count: c ? c.values.count : null, errorRate: e ? e.values.rate : null,
         avg: v.avg, p50: v.med, p90: v['p(90)'], p95: v['p(95)'], p99: v['p(99)'], max: v.max,
       });
     });
@@ -95,7 +101,7 @@ export function handleSummary(data) {
   const failed = f ? f.values.rate : null;
   const out = { baseUrl: BASE_URL, stepDuration: STEP_DURATION, warmupDuration: WARMUP_DURATION, errorRate: failed, rows };
   const line = (r) =>
-    `${r.api.padEnd(20)} ${r.step.padEnd(4)} n=${String(r.count).padEnd(4)} p50=${r.p50.toFixed(0)}ms p95=${r.p95.toFixed(0)}ms p99=${r.p99.toFixed(0)}ms max=${r.max.toFixed(0)}ms`;
+    `${r.api.padEnd(20)} ${r.step.padEnd(4)} n=${String(r.count).padEnd(4)} p50=${r.p50.toFixed(0)}ms p95=${r.p95.toFixed(0)}ms p99=${r.p99.toFixed(0)}ms max=${r.max.toFixed(0)}ms err=${r.errorRate === null ? 'n/a' : (r.errorRate * 100).toFixed(1) + '%'}`;
   const text = [
     '--- 기준선 요약 (단위 ms, 클라이언트 측정, 워밍업 제외) ---',
     ...rows.map(line),
