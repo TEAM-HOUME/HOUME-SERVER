@@ -59,7 +59,7 @@ mkdir -p logs && SPRING_PROFILES_ACTIVE=local,dev ./gradlew bootRun > logs/houme
 `docker restart promtail` 로 캐치업. 리눅스 서버에서는 발생하지 않음.
 
 ## 운영 메모
-- 보존: 로그(Loki) **3일**(디스크 여유 부족으로 짧게 유지), 메트릭(Prometheus) **28일**(p95 등 4주 측정 기록용, #703)
+- 보존: 로그(Loki) **3일**(디스크 여유 부족으로 짧게 유지), 메트릭(Prometheus) **28일**(p95 등 4주 측정 기록용, #703). 단, Prometheus 디스크 상한(`retention.size=3GB`)에 닿으면 오래된 블록부터 지워져 28일보다 짧아질 수 있다(알림 없음)
 - traceId 는 라벨이 아니라 JSON 필드 (라벨화 시 카디널리티 폭발)
 - 메모리 제한: loki 256m / prometheus 192m / grafana 192m / promtail 64m
 - **대시보드 수정 = stack/grafana/dashboards/*.json 수정** (UI 에서 고쳤으면 Export 해서 반영)
