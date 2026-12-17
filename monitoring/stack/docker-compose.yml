@@ -26,7 +26,7 @@ services:
     restart: unless-stopped
     command:
       - --config.file=/etc/prometheus/prometheus.yml
-      - --storage.tsdb.retention.time=72h   # 로그와 동일하게 3일 (디스크 여유 부족)
+      - --storage.tsdb.retention.time=28d   # p95 등 4주 측정 기록용 (#703). 3일치 약 195MB 기준 28일 약 1.8GB, 디스크 여유 확인 후 조정
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
