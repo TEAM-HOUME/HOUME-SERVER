@@ -241,6 +241,9 @@ public enum ErrorCode {
     // 가격 비교 - 상품 페이지 스크래핑 관련
     PRODUCT_PAGE_FETCH_FAILED(HttpStatus.BAD_GATEWAY, 50204, "상품 페이지를 불러오지 못했습니다. 잠시 후 다시 시도해주세요."),
 
+    // 가격 비교 - 원본 상품 이미지를 못 불러온 경우 ('결과 0건'과 구분)
+    COMPARE_ORIGINAL_IMAGE_UNAVAILABLE(HttpStatus.BAD_GATEWAY, 50205, "원본 상품 이미지를 불러오지 못했습니다. 잠시 후 다시 시도해주세요."),
+
 
     /**
      * 504 GATEWAY_TIMEOUT
