@@ -79,6 +79,9 @@ public class CoupangProductJpaEntity extends BaseEntity {
             this.imageEmbedding = null;
             this.imageEmbeddingLastFailedAt = null;
         }
+        if (!Objects.equals(this.name, result.productName())) {
+            this.titleEmbedding = null;
+        }
         this.coupangProductId = result.productId();
         this.name = result.productName();
         this.imageUrl = result.productImage();
@@ -100,6 +103,15 @@ public class CoupangProductJpaEntity extends BaseEntity {
 
     public void markImageEmbeddingFailed() {
         this.imageEmbeddingLastFailedAt = LocalDateTime.now();
+    }
+
+    public boolean needsTitleEmbedding() {
+        return name != null && !name.isBlank()
+                && (titleEmbedding == null || titleEmbedding.isBlank());
+    }
+
+    public void updateTitleEmbedding(List<Double> embedding) {
+        this.titleEmbedding = embedding.toString();
     }
 
     private BigDecimal estimateOriginalPrice(BigDecimal currentPrice, BigDecimal discountRate) {
