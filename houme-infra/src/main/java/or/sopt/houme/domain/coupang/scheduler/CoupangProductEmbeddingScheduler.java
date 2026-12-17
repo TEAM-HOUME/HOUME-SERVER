@@ -11,14 +11,14 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 @Slf4j
-public class CoupangProductImageEmbeddingScheduler {
+public class CoupangProductEmbeddingScheduler {
 
     private final CoupangProductImageEmbeddingService productImageEmbeddingService;
     private final CoupangProductTitleEmbeddingService productTitleEmbeddingService;
     private final CoupangBatchProperties batchProperties;
 
     @Scheduled(cron = "${coupang.batch.embedding-cron:0 0 4 * * *}", zone = "Asia/Seoul")
-    public void retryMissingImageEmbeddings() {
+    public void fillMissingEmbeddings() {
         if (!batchProperties.isCoupangCollectionBatchEnabled()) {
             return;
         }

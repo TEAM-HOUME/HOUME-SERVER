@@ -12,19 +12,19 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-class CoupangProductImageEmbeddingSchedulerTest {
+class CoupangProductEmbeddingSchedulerTest {
 
     private CoupangProductImageEmbeddingService imageEmbeddingService;
     private CoupangProductTitleEmbeddingService titleEmbeddingService;
     private CoupangBatchProperties batchProperties;
-    private CoupangProductImageEmbeddingScheduler scheduler;
+    private CoupangProductEmbeddingScheduler scheduler;
 
     @BeforeEach
     void setUp() {
         imageEmbeddingService = mock(CoupangProductImageEmbeddingService.class);
         titleEmbeddingService = mock(CoupangProductTitleEmbeddingService.class);
         batchProperties = new CoupangBatchProperties();
-        scheduler = new CoupangProductImageEmbeddingScheduler(
+        scheduler = new CoupangProductEmbeddingScheduler(
                 imageEmbeddingService, titleEmbeddingService, batchProperties
         );
     }
@@ -34,7 +34,7 @@ class CoupangProductImageEmbeddingSchedulerTest {
     void doesNothingWhenBatchIsDisabled() {
         batchProperties.setEnabled(false);
 
-        scheduler.retryMissingImageEmbeddings();
+        scheduler.fillMissingEmbeddings();
 
         verifyNoInteractions(imageEmbeddingService, titleEmbeddingService);
     }
@@ -44,7 +44,7 @@ class CoupangProductImageEmbeddingSchedulerTest {
     void runsTitleEmbeddingAfterImageEmbedding() {
         batchProperties.setEnabled(true);
 
-        scheduler.retryMissingImageEmbeddings();
+        scheduler.fillMissingEmbeddings();
 
         InOrder order = inOrder(imageEmbeddingService, titleEmbeddingService);
         order.verify(imageEmbeddingService).embedMissingImages(10);
