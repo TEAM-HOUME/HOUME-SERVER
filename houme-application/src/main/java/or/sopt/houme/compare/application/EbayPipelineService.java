@@ -145,7 +145,6 @@ public class EbayPipelineService {
         trySave(job);
 
         long t3 = System.currentTimeMillis();
-        List<Double> origTextEmb = embeddingAdapter.embedText(original.title());
         List<Double> origImageEmb = null;
         if (original.imageUrl() != null) {
             try {
@@ -154,6 +153,12 @@ public class EbayPipelineService {
                 log.warn("원본 상품 이미지 임베딩 실패: url={}", original.imageUrl(), e);
             }
         }
+        // 사진 벡터가 없으면 최고 점수가 TEXT_WEIGHT 로 묶인다. 통과선에 못 미치면 어떤 후보도 통과할 수 없으므로
+        // '결과 0건(DONE)'으로 끝내지 않고 실패로 중단한다.
+        if (origImageEmb == null && TEXT_WEIGHT < minSimilarity) {
+            throw new PriceCompareException(ErrorCode.COMPARE_ORIGINAL_IMAGE_UNAVAILABLE);
+        }
+        List<Double> origTextEmb = embeddingAdapter.embedText(original.title());
         log.info("[타이밍] 원본 임베딩: {}ms", System.currentTimeMillis() - t3);
 
         final List<Double> finalOrigImageEmb = origImageEmb;
